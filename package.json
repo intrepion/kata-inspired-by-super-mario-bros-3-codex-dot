@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "coverage": "node tools/coverage/run.mjs",
     "preview": "node serve.mjs",
     "serve:detached": "node scripts/start.mjs",
     "format": "prettier --write src tests scripts index.html serve.mjs"
