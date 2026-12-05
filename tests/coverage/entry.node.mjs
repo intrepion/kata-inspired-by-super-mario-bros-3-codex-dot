@@ -77,3 +77,54 @@ test('map locks future paths; entering a trail, changing motion and focus loss r
  $('next').click();
  assert.match($('trail-number').textContent,/TRAIL 02/);
 });
+
+test('trail renderer draws water, landmarks and active hazards, and updates flight and finale HUD', async () => {
+ const {renderGame}=await import('../../src/render.ts');
+ const gradient={addColorStop(){}};
+ function draw(game,reduced=false){
+  const rects=[],fills=[],labels=[],scales=[];
+  const c=new Proxy({
+   createLinearGradient(){return gradient;}, createRadialGradient(){return gradient;},
+   fillRect(...args){rects.push([this.fillStyle,...args]);}, fill(){fills.push(this.fillStyle);},
+   fillText(text){labels.push(text);}, scale(...args){scales.push(args);},
+   measureText(text){return {width:text.length*8};},
+  },{get(o,k){return o[k]??(()=>{});}});
+  renderGame(c,game,reduced);
+  return {rects,fills,labels,scales};
+ }
+ const river=createGame(1);
+ assert.ok(draw(river,true).rects.some(([color,x,y,w,h])=>color==='#579caa'&&x===0&&y===475&&w===river.level.width&&h===80));
+ const house=createGame(4);
+ assert.ok(draw(house).fills.includes(house.level.leaf+'44'));
+
+ const fireTrail=[0,1,2,3,4,5,6].map(createGame).find(g=>g.level.hazards.some(h=>h.period>2));
+ assert.ok(fireTrail,'at least one trail has a timed hazard');
+ fireTrail.time=0.3;
+ assert.ok(draw(fireTrail).fills.includes('#b96564'),'inactive hazard is visibly distinct');
+ fireTrail.time=1.75;
+ assert.ok(draw(fireTrail).fills.includes('#fff3b3'),'active hazard has a lit core');
+
+ const finale=createGame(6);
+ const waiting=draw(finale);
+ assert.ok(waiting.labels.includes('DAWN BEACONS  0 / 3'));
+ assert.ok(waiting.fills.includes('#98c0c9'));
+ finale.beacons=3;
+ finale.player.sail=true;
+ finale.player.grounded=false;
+ finale.player.flight=2.5;
+ finale.player.flap=0.1;
+ const flight=draw(finale);
+ assert.ok(flight.labels.includes('DAWN BEACONS  3 / 3'));
+ assert.ok(flight.labels.includes('POWERED FLIGHT · 2.5s'));
+ assert.ok(flight.labels.includes('TAP'));
+ assert.ok(flight.fills.includes('#fff2c3'));
+ finale.player.flight=0;
+ finale.player.flap=0;
+ finale.player.vy=1;
+ finale.jumpHeld=true;
+ assert.ok(draw(finale).fills.includes('#fff2c3'),'held jump glides while falling');
+ finale.player.grounded=true;
+ finale.player.power=1;
+ assert.ok(draw(finale).labels.includes('P!'));
+ assert.ok(!draw(finale).fills.includes('#fff2c3'),'sail stays folded on the ground');
+});
