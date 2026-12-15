@@ -266,3 +266,53 @@ test("wind does not drift a grounded courier after input is released", () => {
   run(g, 10, idle);
   assert.equal(g.player.x, 60);
 });
+
+test("nonpositive steps do not advance physics or consume a jump press", () => {
+ const g=createGame(0);
+ const before=structuredClone(g);
+ step(g,{...idle,jump:true},0);
+ step(g,{...idle,jump:true},-1);
+ assert.deepEqual(g,before);
+});
+
+test("retry falls back to the entry elevation without an available waystone platform", () => {
+ const g=createGame(0);
+ g.level.platforms=[];
+ g.checkpoint=true;
+ g.player.y=650;
+ step(g,idle);
+ assert.equal(g.player.x,60);
+ assert.equal(g.player.y,416);
+ assert.equal(g.deaths,1);
+});
+
+test("losing the final heart immediately retries and clears momentum", () => {
+ const g=createGame(0);
+ g.level.enemies=[];
+ g.level.hazards=[{x:60,y:416,w:40,h:40}];
+ g.player.hearts=1;
+ step(g,idle);
+ assert.equal(g.deaths,1);
+ assert.equal(g.player.hearts,3);
+ assert.equal(g.player.vx,0);
+ assert.ok(g.events.includes("hurt")&&g.events.includes("retry"));
+});
+
+test("a directionless conveyor defaults to moving the courier forward", () => {
+ const g=createGame(3);
+ const belt=g.level.platforms.find(p=>p.kind==="conveyor")!;
+ delete belt.direction;
+ g.player.x=500;
+ g.player.y=403;
+ step(g,idle,1/240);
+ assert.equal(g.player.x,500.375);
+});
+
+test("moving left into a wall stops at its right edge", () => {
+ const g=createGame(0);
+ g.level.platforms.push({x:70,y:340,w:15,h:110});
+ Object.assign(g.player,{x:110,vx:-290});
+ run(g,.3,{...idle,left:true});
+ assert.equal(g.player.x,85);
+ assert.equal(g.player.vx,0);
+});
