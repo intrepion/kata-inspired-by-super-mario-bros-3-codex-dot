@@ -50,3 +50,11 @@ test("fixed clock caps time jumps and reset discards partial elapsed time", () =
   c.advance(0.005, () => ticks++);
   assert.equal(ticks, before);
 });
+
+test("an unordered but contiguous record sorts correctly and does not invent rewards", () => {
+  const incoming = {version:1,completed:[2,0,1,0],best:[2,3,4],seals:[6,2,2]};
+  const decoded = parseProgress(JSON.stringify(incoming));
+  assert.deepEqual(decoded.completed,[0,1,2]);
+  assert.deepEqual(decoded.seals,[2]);
+  assert.deepEqual(decoded.best,[2,3,4,0,0,0,0]);
+});
